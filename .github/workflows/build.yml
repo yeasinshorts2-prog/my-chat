@@ -1,0 +1,54 @@
+name: Build My Chat APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'our-chat.zip'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unpack project archive
+        run: |
+          test -f our-chat.zip || (echo "our-chat.zip not found in repository root" && exit 1)
+          mkdir -p app-source
+          unzip -o our-chat.zip -d app-source
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: app-source
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_LOG_CHAT: ${{ secrets.TG_LOG_CHAT }}
+          TG_DUMP_CHAT: ${{ secrets.TG_DUMP_CHAT }}
+        run: |
+          gradle --no-daemon :app:assembleDebug \
+            -PTG_BOT_TOKEN="$TG_BOT_TOKEN" \
+            -PTG_LOG_CHAT="$TG_LOG_CHAT" \
+            -PTG_DUMP_CHAT="$TG_DUMP_CHAT"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: my-chat-debug-apk
+          path: app-source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
